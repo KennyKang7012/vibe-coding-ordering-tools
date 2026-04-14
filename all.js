@@ -22,6 +22,7 @@ let allMenuData = [];
 let todayRestaurants = [];
 let todayOrders = [];
 let isInitialCheckDone = false;
+let lastView = localStorage.getItem('ordering_tool_view') || 'order-view';
 
 // --- 初始化 Google API ---
 function initGapi() {
@@ -60,8 +61,8 @@ function initGsi() {
 }
 
 // --- 身份驗證與初始化流程 ---
-async function handleSignInSuccess() {
-    console.log('--- 開始登入後的初始化流程 ---');
+async function handleSignInSuccess(isAuto = false) {
+    console.log(`--- 開始登入後的初始化流程 (${isAuto ? '自動' : '手動'}) ---`);
     showScreen('loading-screen');
     updateLoadingText('正在獲取使用者資訊...');
 
@@ -115,10 +116,23 @@ async function handleSignInSuccess() {
         
         console.log('切換至主視窗 (main-screen)');
         showScreen('main-screen');
+        // 切換至上次停留的視圖
+        switchView(lastView);
         showToast(`歡迎回來，${currentUser.name}！`);
     } catch (err) {
         console.error('!!! 登入初始化流程發生崩潰 !!!', err);
         
+        // 只有在「手動登入」失敗時才顯示詳細錯誤訊息
+        // 如果是「自動登入」失敗，通常是因為憑證過期，我們安靜地回到登入頁即可
+        if (isAuto) {
+            console.log('自動登入失敗，可能憑證已過期。清空快取並留在登入頁面。');
+            localStorage.removeItem('ordering_tool_token');
+            localStorage.removeItem('ordering_tool_user');
+            accessToken = null;
+            showScreen('login-screen');
+            return;
+        }
+
         let errorMsg = '登入流程發生錯誤，請重新整理。';
         
         // 判斷是否為權限錯誤 (403)
@@ -224,6 +238,18 @@ async function setupUI() {
     // 載入當前訂單
     await refreshOrders();
     console.log('介面初始化完成。');
+}
+
+function switchView(viewId) {
+    lastView = viewId;
+    localStorage.setItem('ordering_tool_view', viewId);
+    
+    document.querySelectorAll('.nav-item').forEach(b => {
+        b.classList.toggle('active', b.dataset.target === viewId);
+    });
+    document.querySelectorAll('.view').forEach(v => {
+        v.classList.toggle('active', v.id === viewId);
+    });
 }
 
 function renderMenu() {
@@ -335,11 +361,7 @@ function renderAdminRestaurantList() {
 // 導覽切換
 document.querySelectorAll('.nav-item').forEach(btn => {
     btn.onclick = () => {
-        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-
-        btn.classList.add('active');
-        document.getElementById(btn.dataset.target).classList.add('active');
+        switchView(btn.dataset.target);
     };
 });
 
@@ -471,12 +493,15 @@ window.onload = async () => {
         // 稍等 GAPI 初始化
         setTimeout(async () => {
             if (gapi.client && gapi.client.sheets) {
-                gapi.client.setToken({ access_token: accessToken });
-                await handleSignInSuccess();
+                // 套用現有憑證
+                await handleSignInSuccess(true); // 傳入 true 標記為自動登入
             } else {
                 // 如果 GAPI 還沒好，稍後再試一次
-                setTimeout(() => handleSignInSuccess(), 1000);
+                setTimeout(() => handleSignInSuccess(true), 1000);
             }
         }, 500);
+    } else if (!accessToken) {
+        // 沒有憑證，直接顯示登入畫面
+        showScreen('login-screen');
     }
 };
