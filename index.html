@@ -96,6 +96,27 @@
                         <button id="save-config-btn" class="btn btn-primary">更新今日配置</button>
                     </div>
 
+                    <div class="admin-card glass-card">
+                        <h3>新增餐廳與菜單</h3>
+                        <p class="subtitle">新增後將同步至試算表，並自動出現在上方配置清單</p>
+                        <div class="form-group">
+                            <label>餐廳名稱</label>
+                            <input type="text" id="new-res-name" placeholder="例如：梁社漢排骨">
+                        </div>
+                        <div class="menu-items-editor">
+                            <div class="editor-header">
+                                <h4>餐點內容</h4>
+                                <button id="add-item-row-btn" class="btn btn-secondary btn-small">+ 新增品項</button>
+                            </div>
+                            <div id="new-menu-items-list" class="items-list">
+                                <!-- 品項列將動態插入在此 -->
+                            </div>
+                        </div>
+                        <div class="admin-actions">
+                            <button id="save-new-res-btn" class="btn btn-primary">儲存新餐廳</button>
+                        </div>
+                    </div>
+
                     <div class="admin-card glass-card danger-zone">
                         <h3>危險區域</h3>
                         <p class="subtitle">此動作將不可逆，請小心操作</p>

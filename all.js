@@ -172,8 +172,8 @@ async function getSheetData(range) {
     }
 }
 
-async function appendSheetRow(range, values) {
-    console.log(`[Sheets API] 寫入資料至: ${range}`);
+async function appendSheetRows(range, arrayOfValues) {
+    console.log(`[Sheets API] 批量寫入資料至: ${range}`);
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${CONFIG.SPREADSHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED`;
     
     const response = await fetch(url, {
@@ -182,7 +182,7 @@ async function appendSheetRow(range, values) {
             Authorization: `Bearer ${accessToken}`,
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ values: [values] })
+        body: JSON.stringify({ values: arrayOfValues })
     });
     
     if (!response.ok) throw await response.json();
@@ -231,6 +231,8 @@ async function setupUI() {
     if (currentUser.role === '管理員') {
         document.getElementById('admin-nav-btn').classList.remove('hidden');
         renderAdminRestaurantList();
+        // 初始化新增餐廳表單
+        initNewRestaurantForm();
     }
 
     // 渲染菜單
@@ -293,7 +295,7 @@ async function submitOrder(restaurant, name, price, note) {
     const orderData = [time, currentUser.email, restaurant, name, price, note];
 
     try {
-        await appendSheetRow('Orders!A:F', orderData);
+        await appendSheetRows('Orders!A:F', [orderData]);
         showToast(`✅ ${name} 點餐成功！`);
         refreshOrders();
     } catch (err) {
@@ -331,7 +333,6 @@ function renderStatusView() {
         container.appendChild(row);
     });
 }
-
 function renderAdminRestaurantList() {
     const list = document.getElementById('admin-restaurant-list');
     list.innerHTML = '';
@@ -354,6 +355,124 @@ function renderAdminRestaurantList() {
 
         list.appendChild(label);
     });
+}
+
+function initNewRestaurantForm() {
+    const list = document.getElementById('new-menu-items-list');
+    list.innerHTML = '';
+    
+    // 檢查是否有草稿
+    const draft = JSON.parse(localStorage.getItem('ordering_tool_draft'));
+    if (draft) {
+        document.getElementById('new-res-name').value = draft.resName || '';
+        if (draft.items && draft.items.length > 0) {
+            draft.items.forEach(item => addMenuItemRow(item));
+        } else {
+            addMenuItemRow();
+        }
+    } else {
+        addMenuItemRow();
+    }
+    
+    document.getElementById('new-res-name').oninput = saveDraft;
+    document.getElementById('add-item-row-btn').onclick = () => {
+        addMenuItemRow();
+        saveDraft();
+    };
+    document.getElementById('save-new-res-btn').onclick = saveNewRestaurant;
+}
+
+function addMenuItemRow(itemData = { name: '', price: '', cat: '' }) {
+    const container = document.getElementById('new-menu-items-list');
+    const row = document.createElement('div');
+    row.className = 'menu-item-row';
+    row.innerHTML = `
+        <input type="text" placeholder="品名" class="item-name" value="${itemData.name}">
+        <input type="number" placeholder="單價" class="item-price" value="${itemData.price}">
+        <input type="text" placeholder="分類" class="item-cat" value="${itemData.cat}">
+        <button class="remove-row-btn">×</button>
+    `;
+    
+    // 綁定輸入即暫存
+    row.querySelectorAll('input').forEach(input => {
+        input.oninput = saveDraft;
+    });
+
+    row.querySelector('.remove-row-btn').onclick = () => {
+        if (container.children.length > 1) {
+            row.remove();
+            saveDraft();
+        } else {
+            showToast('至少需要一個品項唷！');
+        }
+    };
+    
+    container.appendChild(row);
+}
+
+function saveDraft() {
+    const resName = document.getElementById('new-res-name').value;
+    const items = [];
+    document.querySelectorAll('.menu-item-row').forEach(row => {
+        items.push({
+            name: row.querySelector('.item-name').value,
+            price: row.querySelector('.item-price').value,
+            cat: row.querySelector('.item-cat').value
+        });
+    });
+    localStorage.setItem('ordering_tool_draft', JSON.stringify({ resName, items }));
+}
+
+async function saveNewRestaurant() {
+    const resName = document.getElementById('new-res-name').value.trim();
+    if (!resName) {
+        showToast('請輸入餐廳名稱！');
+        return;
+    }
+
+    const rows = document.querySelectorAll('.menu-item-row');
+    const menuDataBatch = [];
+    let isValid = true;
+
+    rows.forEach(row => {
+        const name = row.querySelector('.item-name').value.trim();
+        const price = row.querySelector('.item-price').value.trim();
+        const cat = row.querySelector('.item-cat').value.trim();
+
+        if (!name || !price || !cat) {
+            isValid = false;
+            return;
+        }
+        // 格式: [餐廳名稱, 品名, 單價, 分類]
+        menuDataBatch.push([resName, name, price, cat]);
+    });
+
+    if (!isValid || menuDataBatch.length === 0) {
+        showToast('請完整填寫所有餐點資訊！');
+        return;
+    }
+
+    try {
+        showToast('正在同步至試算表...');
+        await appendSheetRows('Menu!A:D', menuDataBatch);
+        
+        // 更新本地資料
+        allMenuData.push(...menuDataBatch);
+        
+        // 清除草稿與重置表單
+        localStorage.removeItem('ordering_tool_draft');
+        document.getElementById('new-res-name').value = '';
+        initNewRestaurantForm();
+        
+        // 重新渲染管理清單與菜單
+        renderAdminRestaurantList();
+        renderMenu();
+        
+        showToast(`✅ ${resName} 已成功新增！`);
+    } catch (err) {
+        console.error(err);
+        showToast('儲存失敗，請檢查權限或網路。');
+    }
 }
 
 // --- 事件綁定 ---
