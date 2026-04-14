@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公司內部點餐工具</title>
+    <link rel="stylesheet" href="all.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- 嘗試解決 COOP 問題 -->
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="single-origin">
+</head>
+<body>
+    <div id="app">
+        <!-- 登入頁面 -->
+        <section id="login-screen" class="screen active">
+            <div class="glass-card login-card">
+                <div class="logo">🍱</div>
+                <h1>公司點餐系統</h1>
+                <p>請使用公司 Google 帳號登入以開始點餐</p>
+                <button id="google-login-btn" class="btn-google">
+                    <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" alt="Google Logo">
+                    使用 Google 帳號登入
+                </button>
+                <div id="login-error" class="error-msg hidden"></div>
+            </div>
+        </section>
+
+        <!-- 讀取中頁面 -->
+        <section id="loading-screen" class="screen">
+            <div class="loader-container">
+                <div class="loader"></div>
+                <p id="loading-text">正在驗證身份...</p>
+            </div>
+        </section>
+
+        <!-- 主應用程式介面 -->
+        <section id="main-screen" class="screen">
+            <header class="app-header">
+                <div class="user-info">
+                    <span id="user-name">載入中...</span>
+                    <span id="user-role" class="badge">一般成員</span>
+                </div>
+                <button id="logout-btn" class="icon-btn">登出</button>
+            </header>
+
+            <nav class="app-nav">
+                <button class="nav-item active" data-target="order-view">我要點餐</button>
+                <button class="nav-item" data-target="status-view">訂單匯整</button>
+                <button id="admin-nav-btn" class="nav-item hidden" data-target="admin-view">管理專區</button>
+            </nav>
+
+            <main class="app-content">
+                <!-- 點餐視圖 -->
+                <div id="order-view" class="view active">
+                    <div class="view-header">
+                        <h2>今日菜單</h2>
+                        <span id="today-date"></span>
+                    </div>
+                    <div id="restaurant-filters" class="filters">
+                        <!-- 類別或餐廳過濾 -->
+                    </div>
+                    <div id="menu-container" class="grid-container">
+                        <!-- 餐點卡片將動態插入在此 -->
+                        <div class="empty-state">目前尚未開放任何餐廳，請聯繫管理員。</div>
+                    </div>
+                </div>
+
+                <!-- 訂單匯整視圖 -->
+                <div id="status-view" class="view">
+                    <div class="view-header">
+                        <h2>今日訂單列表</h2>
+                        <button id="copy-orders-btn" class="btn btn-secondary">一鍵複製 (LINE格式)</button>
+                    </div>
+                    <div class="order-summary-card glass-card">
+                        <div id="order-list-content" class="order-list">
+                            <!-- 訂單列表將動態插入在此 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 管理員視圖 -->
+                <div id="admin-view" class="view">
+                    <div class="view-header">
+                        <h2>管理員設定</h2>
+                    </div>
+                    
+                    <div class="admin-card glass-card">
+                        <h3>設定今日開放餐廳</h3>
+                        <p class="subtitle">勾選後將顯示在「點餐介面」供同仁選擇</p>
+                        <div id="admin-restaurant-list" class="checkbox-list">
+                            <!-- 餐廳清單將在此列出 -->
+                        </div>
+                        <button id="save-config-btn" class="btn btn-primary">更新今日配置</button>
+                    </div>
+
+                    <div class="admin-card glass-card danger-zone">
+                        <h3>危險區域</h3>
+                        <p class="subtitle">此動作將不可逆，請小心操作</p>
+                        <button id="clear-orders-btn" class="btn btn-danger">清空今日所有訂單</button>
+                    </div>
+                </div>
+            </main>
+        </section>
+    </div>
+
+    <!-- 模態視窗 (Modal) -->
+    <div id="confirm-modal" class="modal hidden">
+        <div class="modal-content glass-card">
+            <h3 id="modal-title">標題</h3>
+            <p id="modal-body">內容</p>
+            <div class="modal-actions">
+                <button id="modal-cancel" class="btn">取消</button>
+                <button id="modal-confirm" class="btn btn-primary">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知 (Toast) -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Google API Scripts -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://apis.google.com/js/api.js" async defer></script>
+    <script src="all.js" type="module"></script>
+</body>
+</html>
